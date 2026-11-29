@@ -14,7 +14,7 @@ from pynput import keyboard
 from datetime import datetime
 from login_service import login_staus,return_login_exit,set_login_config,set_role_validator,RoleSwitchRequested
 from notify import notify,set_notify_config,is_feishu_ready
-from task_timer import TASK_REBEL_START, TASK_REBEL_FULL, get_last_success, mark_success, print_status
+from task_timer import TASK_REBEL_START, TASK_REBEL_FULL, get_last_success, mark_success, print_status, register_status_persistence
 
 # ========== 加载角色配置（优先私有 role_config.py，缺失则回退示例） ==========
 try:
@@ -848,6 +848,9 @@ def run_role_loop(active_role):
 
 
 if __name__ == '__main__':
+
+    # 中间过程只输出终端；退出时保存一次最终任务摘要
+    register_status_persistence()
 
     # ========== 选择要跑的角色 ==========
     active_role = get_login_character_info()

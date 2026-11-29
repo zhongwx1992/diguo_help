@@ -1,10 +1,12 @@
-"""日常任务时间记录（纯内存）。
+"""日常任务时间记录与退出摘要。
 
-所有任务的“上次成功时间”集中存放在一个字典里，方便统一查看和管理。
-注意：纯内存实现，进程重启后会清空。
+运行中的“上次成功时间”仍只保存在内存，中间过程仅输出到终端。
+程序退出时将最终任务状态追加到本地文件，不记录中间日志。
 """
 
+import atexit
 from datetime import datetime
+from pathlib import Path
 
 TASK_SHIP = 'ship'          # 跑船
 TASK_HONORS = 'honors'      # 领荣誉
@@ -29,6 +31,10 @@ _TASK_LABELS = {
 
 # {task_name: datetime} 上一次成功执行的时间
 _TASK_TIMES = {}
+
+# 最终任务摘要保存位置；只有进程退出时写入，避免中间日志撑大文件
+STATUS_LOG_FILE = Path(__file__).resolve().parent / 'logs' / 'task_status.log'
+_status_persistence_registered = False
 
 
 def _display_width(text):
@@ -70,6 +76,33 @@ def print_status(prefix="任务状态"):
     """打印当前任务时间状态。"""
     print(f"【{prefix}】")
     print(format_status())
+
+
+def save_status_to_file(prefix="程序退出前任务状态"):
+    """只保存最终任务摘要，写文件失败不影响程序退出。"""
+    try:
+        STATUS_LOG_FILE.parent.mkdir(parents=True, exist_ok=True)
+        recorded_at = datetime.now().strftime('%Y-%m-%d %H:%M:%S')
+        content = (
+            f"\n===== 记录时间: {recorded_at} =====\n"
+            f"【{prefix}】\n"
+            f"{format_status()}\n"
+        )
+        with STATUS_LOG_FILE.open('a', encoding='utf-8') as file:
+            file.write(content)
+        print(f"任务状态已保存到本地: {STATUS_LOG_FILE}")
+        return STATUS_LOG_FILE
+    except Exception as e:
+        print(f"保存任务状态失败: {e}")
+        return None
+
+
+def register_status_persistence():
+    """注册退出保存；SysExit、Ctrl+C 和未处理异常导致的正常解释器退出均会触发。"""
+    global _status_persistence_registered
+    if not _status_persistence_registered:
+        atexit.register(save_status_to_file)
+        _status_persistence_registered = True
 
 
 def get_last_success(task):
