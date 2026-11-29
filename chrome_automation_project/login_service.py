@@ -90,7 +90,7 @@ def login_again(role_server=968):
     while exit_welcome_page_location != (None, None):
         pyautogui.moveTo(exit_welcome_page_location, duration=0.2)
         pyautogui.click()
-        sleep(0.2)
+        sleep(3)
         exit_welcome_page_location = image_center_location( get_click_type_path('exit_welcome_page'),confidence=0.8) 
 
     return 1 
@@ -101,7 +101,11 @@ LOGIN_CONFIG = {
     'is_login_again': False,
     'login_interval': 60 * 10,
     'role_server': 968,
+    'max_relogin_count': 2,  # 重新登录次数上限，未设置时默认最多 2 次
 }
+
+# 当前已执行的重新登录次数（整个进程生命周期内累加，不重置）
+_relogin_count = 0
 
 
 def set_login_config(**kwargs):
@@ -116,24 +120,32 @@ def set_login_config(**kwargs):
 
 def return_login_exit(is_login_again=None, login_interval=None, role_server=None):
     """
-    Purpose: 检测到返回登录图片时终止整个程序
+    Purpose: 检测到返回登录图片时终止整个程序或按次数上限自动重登
     参数为 None 时使用全局登录配置（来源于 role_config.py 的 login_info）
     """
+    global _relogin_count
+
     if is_login_again is None:
         is_login_again = LOGIN_CONFIG['is_login_again']
     if login_interval is None:
         login_interval = LOGIN_CONFIG['login_interval']
     if role_server is None:
         role_server = LOGIN_CONFIG['role_server']
+    max_relogin_count = LOGIN_CONFIG['max_relogin_count']
 
     return_to_login_location = image_center_location(get_click_type_path('return_to_login'), confidence=0.8)
     if return_to_login_location != (None, None):
-        print("检测到返回登录界面.是否重新登录?:",is_login_again)
+        print("检测到返回登录界面.是否重新登录?:", is_login_again)
         if is_login_again:
-            ### 等十分钟 重新登录
+            if _relogin_count >= max_relogin_count:
+                print(f"已达重新登录次数上限 {max_relogin_count} 次，程序退出")
+                print_status("程序退出前任务状态")
+                sys.exit(0)
+
+            _relogin_count += 1
+            print(f"第 {_relogin_count}/{max_relogin_count} 次重新登录，等待 {login_interval}s...")
             sleep(login_interval)
             login_again(role_server)
-
         else:
             print_status("程序退出前任务状态")
             sys.exit(0)
@@ -162,7 +174,7 @@ if __name__ == "__main__":
     # sleep(15)
 
     # 708 707 968
-    login_again(role_server=968)
+    login_again(role_server=964)
 
 
 

@@ -41,7 +41,6 @@ def get_online_reward(is_free_ads=False):
     # 没有免广告，且点击到的是最后一个带钻石的奖励按钮
     if is_free_ads is False and get_online_reward_position[1] == last_diamond_position[1]:
         print("预留最后一个带钻石的双倍奖励。")
-        # search_and_click_image(click_type='get_online_reward',clicks=2, interval=0.2, duration=0.2)
     else:
         search_and_click_image(click_type='get_online_reward',clicks=2, interval=0.2, duration=0.2)
         ### 这里点击之后可能跳出双倍领取提示，需要判断
@@ -59,13 +58,15 @@ def get_online_reward(is_free_ads=False):
 
     ## 需要增加一个判断，判断在线奖励是否退出 
     exit_online_reward_position = image_center_location(get_click_type_path('exit_online_reward'))
-    while exit_online_reward_position[0] is not None and exit_online_reward_position[1] is not None:
-        search_and_click_image(click_type='exit_online_reward',clicks=2, interval=0.2, duration=0.2)
-        exit_online_reward_position = image_center_location(get_click_type_path('exit_online_reward'))
+    while exit_online_reward_position != (None, None):
+        return_login_exit()
+        pyautogui.moveTo(exit_online_reward_position[0], exit_online_reward_position[1], 0.1)
+        pyautogui.click(exit_online_reward_position[0], exit_online_reward_position[1], button='left', clicks=2, interval=0.2, duration=0.2)
         sleep(0.5)
-
+        exit_online_reward_position = image_center_location(get_click_type_path('exit_online_reward'))
+        
     search_and_click_image(click_type='to_world',clicks=2, interval=0.2, duration=0.2)
-    sleep(1)
+    sleep(0.5)
     mark_success(TASK_ONLINE)
     return True
 
@@ -170,6 +171,7 @@ def get_free_honors(buy_bamboo_slip=False, buy_red_book_debris=False):
 
     back_space_location = image_center_location( get_click_type_path('back_space'),confidence=0.8)
     while back_space_location != (None, None):
+        return_login_exit()
         search_and_click_image(click_type='back_space',clicks=1, interval=0.2, duration=0.2)
         back_space_location = image_center_location( get_click_type_path('back_space'),confidence=0.8)
         sleep(1)
@@ -225,7 +227,7 @@ def get_study_art(is_active=True, art_type=['琴室']):
 
     # 确定已经进入才艺访
     art_main_page_position = image_center_location(get_click_type_path('art_main_page'))
-    if art_main_page_position[0] is None or art_main_page_position[1] is None:
+    if art_main_page_position == (None, None):
         print("未进入才艺坊")
         search_and_click_image(click_type='art_back_space',clicks=2, interval=0.2, duration=0.2)
         sleep(1)
@@ -244,6 +246,7 @@ def get_study_art(is_active=True, art_type=['琴室']):
     ## 先点击领取， 可能会有多个领取按钮，需要判断是否有多个领取按钮
     get_art_result_position = image_center_location(get_click_type_path('get_art_result'))
     while get_art_result_position[0] is not None and get_art_result_position[1] is not None:
+        return_login_exit()
         moveTo(get_art_result_position[0], get_art_result_position[1], 0.1)
         click(get_art_result_position[0], get_art_result_position[1], button='left', clicks=2, interval=0.2, duration=0.2)
         sleep(1)
@@ -298,15 +301,26 @@ def get_study_art(is_active=True, art_type=['琴室']):
             search_and_click_image(click_type='last_study', clicks=2, interval=0.2, duration=0.2)
             sleep(1)
             # 退出学习界面（只点 1 次，避免把才艺坊也退了）
-            search_and_click_image(click_type='exit_study', clicks=1, interval=0.2, duration=0.2)
-            sleep(1)
+            exit_study_position = image_center_location(get_click_type_path('exit_study'))
+            while exit_study_position != (None, None):
+                return_login_exit()
+                pyautogui.moveTo(exit_study_position[0], exit_study_position[1], 0.1)
+                pyautogui.click(exit_study_position[0], exit_study_position[1], button='left', clicks=1, interval=0.2, duration=0.2)
+                sleep(0.5)
+                exit_study_position = image_center_location(get_click_type_path('exit_study'))
+
             learned_count += 1
             print(f"✓ 已完成学习: {art}")
         
-    search_and_click_image(click_type='art_back_space', clicks=2, interval=0.2, duration=0.2)
-    sleep(1)
-    search_and_click_image(click_type='art_back_space', clicks=2, interval=0.2, duration=0.2)
-    sleep(1)
+    ## 需要增加一个判断，判断在线奖励是否退出 
+    art_back_space_position = image_center_location(get_click_type_path('art_back_space'))
+    while art_back_space_position != (None, None):
+        return_login_exit()
+        pyautogui.moveTo(art_back_space_position[0], art_back_space_position[1], 0.1)
+        pyautogui.click(art_back_space_position[0], art_back_space_position[1], button='left', clicks=1, interval=0.2, duration=0.2)
+        sleep(0.5)
+        art_back_space_position = image_center_location(get_click_type_path('art_back_space'))
+
     search_and_click_image(click_type='to_world', clicks=2, interval=0.2, duration=0.2)
     sleep(1)
     if learned_count > 0:
@@ -389,6 +403,7 @@ def get_dock_order(is_active=False,materials='橙'):
 
     quit_dock_location = image_center_location( get_click_type_path('quit_dock'),confidence=0.8)
     while quit_dock_location != (None, None):    
+        return_login_exit()
         pyautogui.click(quit_dock_location[0], quit_dock_location[1], duration=0.2)
         quit_dock_location = image_center_location( get_click_type_path('quit_dock'),confidence=0.8)
         sleep(0.5)
@@ -450,12 +465,14 @@ def get_every_battle():
 
     exit_real_battle_location = image_center_location( get_click_type_path('exit_real_battle'),confidence=0.8)
     while exit_real_battle_location != (None, None):
+        return_login_exit()
         pyautogui.click(exit_real_battle_location[0], exit_real_battle_location[1], duration=0.2)
         exit_real_battle_location = image_center_location( get_click_type_path('exit_real_battle'),confidence=0.8)
         sleep(0.5)
 
     battle_back_space_location = image_center_location( get_click_type_path('battle_back_space'),confidence=0.8)
     while battle_back_space_location != (None, None):
+        return_login_exit()
         pyautogui.click(battle_back_space_location[0], battle_back_space_location[1], duration=0.2)
         battle_back_space_location = image_center_location( get_click_type_path('battle_back_space'),confidence=0.8)
         sleep(0.5)
@@ -500,11 +517,14 @@ def get_strength():
 
     def _exit_benefit():
         """退出福利界面回到世界"""
-        loc = image_center_location(get_click_type_path('back_space_benefit'), confidence=0.8)
-        while loc != (None, None):
-            search_and_click_image(click_type='back_space_benefit', clicks=1, interval=0.2, duration=0.2)
-            sleep(1)
-            loc = image_center_location(get_click_type_path('back_space_benefit'), confidence=0.8)
+        back_space_benefit_position = image_center_location(get_click_type_path('back_space_benefit'))
+        while back_space_benefit_position != (None, None):
+            return_login_exit()
+            pyautogui.moveTo(back_space_benefit_position[0], back_space_benefit_position[1], 0.1)
+            pyautogui.click(back_space_benefit_position[0], back_space_benefit_position[1], button='left', clicks=1, interval=0.2, duration=0.2)
+            sleep(0.5)
+            back_space_benefit_position = image_center_location(get_click_type_path('back_space_benefit'))
+
         search_and_click_image(click_type='to_world', clicks=2, interval=0.2, duration=0.2)
 
     # 未找到体力入口：退出福利界面，不记录冷却
@@ -563,6 +583,7 @@ def get_login_character_info():
     # print(login_character_info)
     main_back_space_location = image_center_location( get_click_type_path('main_back_space'),confidence=0.8)
     while main_back_space_location != (None, None):
+        return_login_exit()
         pyautogui.moveTo(main_back_space_location[0], main_back_space_location[1], duration=0.2)
         pyautogui.click(x=main_back_space_location[0], y=main_back_space_location[1],clicks=2)
         main_back_space_location = image_center_location( get_click_type_path('main_back_space'),confidence=0.8)
@@ -706,6 +727,7 @@ def get_market():
     ## 退出市场
     back_space_market_location = image_center_location( get_click_type_path('back_space_market'),confidence=0.8)
     while back_space_market_location != (None, None):
+        return_login_exit()
         search_and_click_image(click_type='back_space_market',clicks=1, interval=0.2, duration=0.2)
         sleep(1)
         back_space_market_location = image_center_location( get_click_type_path('back_space_market'),confidence=0.8)

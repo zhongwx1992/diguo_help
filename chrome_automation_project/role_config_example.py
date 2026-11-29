@@ -28,7 +28,7 @@ ROLE_CONFIG = {
     '刷叛军弓兵才艺开船': {
         'rebel': {
             "is_attack_rebel": True,      # 是否开启打叛军
-            "send_rebel_list": [28, 29],  # 要打的叛军等级列表
+            "send_rebel_list": [26, 27, 28, 29],  # 要打的叛军等级列表
             "num": 2,                     # 参战将领数量
         },
         'ship': {
@@ -47,6 +47,7 @@ ROLE_CONFIG = {
             "role_server": 968,           # 大区号，对应 login/severs/{role_server}.png
             "login_interval": 60 * 10,    # 检测到返回登录后，等待多少秒再重新登录
             "is_login_again": True,       # 是否自动重新登录（False 则直接退出程序）
+            "max_relogin_count": 2,       # 单次运行内最多自动重新登录次数，默认 2
         },
     },
     # 示例角色 2：刷叛军 + 才艺 + 不开船
