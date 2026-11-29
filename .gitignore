@@ -19,3 +19,6 @@ __pycache__/
 
 # 私有角色配置（真实用户信息，不提交；示例见 role_config_example.py）
 /chrome_automation_project/role_config.py
+
+# 本地任务退出摘要
+/chrome_automation_project/logs/

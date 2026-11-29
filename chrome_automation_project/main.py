@@ -1,4 +1,5 @@
 
+import sys
 from math import fabs
 from time import sleep
 import pyautogui
@@ -11,8 +12,9 @@ from change_map import return_to_holy_place,is_in_holy_place
 from city_function import get_online_reward,rebuild_main_city,get_dock_order,get_free_honors,get_study_art,get_every_battle,get_strength,get_login_character_info
 from pynput import keyboard
 from datetime import datetime
-from login_service import login_staus,return_login_exit,set_login_config
-from task_timer import TASK_REBEL_START, TASK_REBEL_FULL, get_last_success, mark_success, print_status
+from login_service import login_staus,return_login_exit,set_login_config,set_role_validator,RoleSwitchRequested
+from notify import notify,set_notify_config,is_feishu_ready
+from task_timer import TASK_REBEL_START, TASK_REBEL_FULL, get_last_success, mark_success, print_status, register_status_persistence, set_status_context
 
 # ========== 加载角色配置（优先私有 role_config.py，缺失则回退示例） ==========
 try:
@@ -578,6 +580,8 @@ def _run_daily_tasks(is_active=True, materials='橙', study_active=False, study_
             print(f"【日常任务】出错: {err}")
     else:
         print("【日常任务】✓ 全部完成")
+        notify("一轮日常任务全部完成（跑船 / 在线奖励 / 荣誉 / 才艺 / 体力 / 扫荡战役）",
+               title="✅ 帝国挂机 - 日常任务完成", event="daily_done")
 
 
 def continuous_ship_with_reward(interval=1200, ship_active=True, materials='橙', study_active=False, study_type=['琴室'], last_run_time=None, buy_bamboo_slip=False, buy_red_book_debris=False):
@@ -623,6 +627,7 @@ DEFAULT_ROLE_CFG = {
     'ship':   {'is_active': False,       'ship_interval': 1200,      'materials': '橙'},
     'study':  {'study_active': False,    'study_type': ['琴室']},
     'honors': {'buy_bamboo_slip': False, 'buy_red_book_debris': False},
+    'notify': {'enabled': False, 'channel': ['feishu'], 'feishu_webhook': '', 'notify_events': [], 'cooldown_seconds': 30 * 60},
 }
 
 
@@ -638,7 +643,53 @@ def _merge_cfg(defaults: dict, override: dict) -> dict:
     return merged
 
 
-def main(role_cfg=None):
+def _read_role_for_verification(max_retries=3, interval=2):
+    """重登录后重新识别角色，识别失败时有限重试。"""
+    for attempt in range(1, max_retries + 1):
+        try:
+            current_role = get_login_character_info(exit_on_failure=False)
+        except Exception as e:
+            print(f"[角色校验] 第 {attempt}/{max_retries} 次识别异常: {e}")
+            current_role = None
+
+        if current_role:
+            return current_role
+        if attempt < max_retries:
+            print(f"[角色校验] 第 {attempt}/{max_retries} 次未获取到角色，{interval}s 后重试")
+            sleep(interval)
+    return None
+
+
+def _verify_role_after_relogin(expected_role, allow_role_switch):
+    """确认重登录后的角色；允许切换时通知顶层加载新配置。"""
+    print("[角色校验] 重新登录完成，开始校验当前角色...")
+    current_role = _read_role_for_verification()
+
+    if not current_role:
+        print("[角色校验] 连续 3 次未能确认当前角色，程序退出")
+        print_status("程序退出前任务状态")
+        sys.exit(1)
+
+    if current_role == expected_role:
+        print(f"[角色校验] 期望角色: {expected_role}，当前角色: {current_role}，校验通过")
+        return
+
+    print(f"[角色校验] 期望角色: {expected_role}，当前角色: {current_role}")
+    if current_role not in ROLE_CONFIG:
+        print(f"[角色校验] 角色 {current_role} 不在配置中，可选: {list(ROLE_CONFIG.keys())}，程序退出")
+        print_status("程序退出前任务状态")
+        sys.exit(1)
+
+    if not allow_role_switch:
+        print("[角色校验] 当前配置不允许重登录后切换角色，程序退出")
+        print_status("程序退出前任务状态")
+        sys.exit(1)
+
+    print(f"[角色校验] 允许角色切换，准备加载 {current_role} 的配置")
+    raise RoleSwitchRequested(current_role)
+
+
+def main(role_cfg=None, role_name=None):
     """
     打叛军 + 定时跑船 + 在线奖励 + 才艺学习，叛军打满后进入持续跑船+奖励循环
 
@@ -670,6 +721,28 @@ def main(role_cfg=None):
     else:
         print("⚠️ role_config.py 中该角色缺少 login_info 分组，使用默认登录配置")
 
+    # 锁定本次运行的角色；重登录后由 login_service 回调校验
+    allow_role_switch = bool((login_info or {}).get('allow_role_switch', False))
+    if role_name:
+        def role_validator():
+            _verify_role_after_relogin(role_name, allow_role_switch)
+        set_role_validator(role_validator)
+        print(f"[角色校验] 已锁定角色 {role_name}，重登录后允许切换角色: {allow_role_switch}")
+    else:
+        set_role_validator(None)
+
+    # ---- 通知配置全部来自 role_config.py 的 notify 分组 ----
+    notify_info = cfg.get('notify')
+    if notify_info:
+        set_notify_config(role=role_name or '', **notify_info)
+        if bool(notify_info.get('enabled')) and not is_feishu_ready():
+            print("⚠️ notify 已开启但 feishu_webhook 未正确配置（空值/占位符/格式错误），通知将无法发出，"
+                  "请在 role_config.py 的 notify.feishu_webhook 填入真实机器人地址")
+    else:
+        # 缺 notify 分组：显式关闭，避免残留上一个角色的 enabled 状态
+        set_notify_config(role=role_name or '', enabled=False)
+        print("⚠️ role_config.py 中该角色缺少 notify 分组，通知功能默认关闭")
+
     global REBEL_ATTACKED_NUMBER, REBEL_ATTACKED_CANCAL_NUMBER, ATTACKED_LOCATIONS, DRAG_IGNORE_POSITION, DIRECTION_LIST_INDEX
 
     # ---- 每次调用都重置全局状态，防止重入时计数残留 ----
@@ -678,6 +751,9 @@ def main(role_cfg=None):
     ATTACKED_LOCATIONS = []
     DRAG_IGNORE_POSITION = (0,0)
     DIRECTION_LIST_INDEX = random.randint(0, 7)
+
+    # 退出摘要读取当前角色、可读配置及实时叛军计数
+    set_status_context(role_name, cfg, lambda: REBEL_ATTACKED_NUMBER)
 
     # 新增is_attack_rebel参数，根据参数值判断是否打叛军
     if is_attack_rebel:
@@ -744,6 +820,8 @@ def main(role_cfg=None):
                 rebel_full = get_last_success(TASK_REBEL_FULL)
                 if rebel_full is None or rebel_full.date() != today:
                     mark_success(TASK_REBEL_FULL)
+                    notify(f"今日叛军已打满（连续取消 10 次判定），进入挂机阶段，今日已攻击 {REBEL_ATTACKED_NUMBER} 个",
+                           title="⚔️ 帝国挂机 - 叛军打满", event="rebel_done")
                 return_login_exit()
                 rebuild_and_back_to_holy_place(active=True)
                 print(f"【main】叛军已打满，挂机中（{datetime.now().strftime('%H:%M:%S')}）...")
@@ -754,16 +832,34 @@ def main(role_cfg=None):
         print("【main】已手动停止 (Ctrl+C)")
         print_status("程序退出前任务状态")
 
+def run_role_loop(active_role):
+    """运行角色主循环；收到切换信号后释放旧调用栈并加载新角色配置。"""
+    while True:
+        print(f"🎯 切换到角色: {active_role}")
+        for group in ['rebel', 'ship', 'study', 'honors', 'login_info', 'notify']:
+            print(f"{group}: {ROLE_CONFIG[active_role].get(group, {})}")
+        try:
+            main(ROLE_CONFIG[active_role], role_name=active_role)
+            return
+        except RoleSwitchRequested as switch:
+            active_role = switch.role_name
+            # 校验器已检查配置；这里再兜底，避免无效角色进入主循环
+            if active_role not in ROLE_CONFIG:
+                print(f"❌ 待切换角色 '{active_role}' 不存在，程序退出")
+                return
+            print(f"🔄 重新加载角色配置: {active_role}")
+
+
 if __name__ == '__main__':
-    
+
+    # 中间过程只输出终端；退出时保存一次最终任务摘要
+    register_status_persistence()
+
     # ========== 选择要跑的角色 ==========
     active_role = get_login_character_info()
 
     if active_role not in ROLE_CONFIG:
         print(f"❌ 角色 '{active_role}' 不存在，可选: {list(ROLE_CONFIG.keys())}")
     else:
-        print(f"🎯 切换到角色: {active_role}")
-        for group in ['rebel', 'ship', 'study', 'honors', 'login_info']:
-            print(f"{group}: {ROLE_CONFIG[active_role].get(group, {})}")
-        main(ROLE_CONFIG[active_role])
+        run_role_loop(active_role)
 

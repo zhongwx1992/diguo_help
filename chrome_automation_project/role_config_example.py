@@ -19,8 +19,11 @@
         ship    跑船配置
         study   才艺学习配置
         honors  荣誉购买配置
-        login_info  登录配置（账号、密码、大区号、重新登录间隔、是否自动重新登录、重登次数上限）
+        login_info  登录配置（账号、密码、大区号、重新登录间隔、是否自动重新登录、重登次数上限、
+                    重登录后是否允许切换到其他已配置角色；allow_role_switch 缺省为 False）
+        notify      通知配置（飞书机器人 webhook、通知事件白名单、冷却防刷屏）
     说明：account / password 仅作占位，请在 role_config.py 中填写真实值，勿提交到仓库。
+          feishu_webhook 同理需替换为你自己的机器人地址。
 """
 
 # ========== 角色配置表 ==========
@@ -51,7 +54,17 @@ ROLE_CONFIG = {
             "role_server_name": "危机四伏",
             "login_interval": 60*10,
             "is_login_again": True,
-            "max_relogin_count": 2
+            "max_relogin_count": 2,
+            "allow_role_switch": True
+        },
+        'notify': {
+            "enabled": True,                               # 通知总开关，False 关闭所有通知
+            "channel": ["feishu"],                         # 通知渠道，可多选：feishu
+            # 飞书群机器人地址：只替换 <...> 里的 token，前缀保持不变
+            # 获取方式：飞书群 → 群设置 → 群机器人 → 添加机器人 → 自定义机器人 → 复制 webhook
+            "feishu_webhook": "https://open.feishu.cn/open-apis/bot/v2/hook/<替换为你的机器人token>",
+            "notify_events": ["rebel_done", "daily_done"], # 要通知的事件，空列表=全部事件
+            "cooldown_seconds": 30 * 60                    # 同一事件冷却时间（秒），默认30分钟防刷屏
         }
     },
     '刷叛军骑兵才艺不开船': {
@@ -80,7 +93,15 @@ ROLE_CONFIG = {
             "role_server_name": "至尊海王",
             "login_interval": 60*10,
             "is_login_again": True,
-            "max_relogin_count": 2
+            "max_relogin_count": 2,
+            "allow_role_switch": True
+        },
+        'notify': {
+            "enabled": True,
+            "channel": ["feishu"],
+            "feishu_webhook": "https://open.feishu.cn/open-apis/bot/v2/hook/你的webhook",
+            "notify_events": ["rebel_done", "daily_done"],
+            "cooldown_seconds": 30 * 60
         }
     },
     '不刷叛军骑兵才艺开船': {
@@ -109,7 +130,15 @@ ROLE_CONFIG = {
             "role_server_name": "至尊海王",
             "login_interval": 15*60,
             "is_login_again": True,
-            "max_relogin_count": 2
+            "max_relogin_count": 2,
+            "allow_role_switch": True
+        },
+        'notify': {
+            "enabled": True,
+            "channel": ["feishu"],
+            "feishu_webhook": "https://open.feishu.cn/open-apis/bot/v2/hook/你的webhook",
+            "notify_events": ["rebel_done", "daily_done"],
+            "cooldown_seconds": 30 * 60
         }
     }
 }
