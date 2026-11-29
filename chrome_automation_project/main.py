@@ -14,7 +14,7 @@ from pynput import keyboard
 from datetime import datetime
 from login_service import login_staus,return_login_exit,set_login_config,set_role_validator,RoleSwitchRequested
 from notify import notify,set_notify_config,is_feishu_ready
-from task_timer import TASK_REBEL_START, TASK_REBEL_FULL, get_last_success, mark_success, print_status, register_status_persistence
+from task_timer import TASK_REBEL_START, TASK_REBEL_FULL, get_last_success, mark_success, print_status, register_status_persistence, set_status_context
 
 # ========== 加载角色配置（优先私有 role_config.py，缺失则回退示例） ==========
 try:
@@ -751,6 +751,9 @@ def main(role_cfg=None, role_name=None):
     ATTACKED_LOCATIONS = []
     DRAG_IGNORE_POSITION = (0,0)
     DIRECTION_LIST_INDEX = random.randint(0, 7)
+
+    # 退出摘要读取当前角色、可读配置及实时叛军计数
+    set_status_context(role_name, cfg, lambda: REBEL_ATTACKED_NUMBER)
 
     # 新增is_attack_rebel参数，根据参数值判断是否打叛军
     if is_attack_rebel:
