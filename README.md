@@ -17,9 +17,9 @@
 | 💪 领体力 | 自动领取日常福利体力 |
 | ⚔️ 扫荡战役 | 自动扫荡战役 |
 | 🏰 城池重建 | 检测城池被攻击时自动重建主城 |
-| 🔐 登录状态监控 | 挂机循环每轮检测登录状态，登出自动退出 |
+| 🔐 登录状态监控 | 挂机循环每轮检测登录状态，登出后按 `login_info` 配置自动重新登录（有次数上限），超过上限或未开启时退出 |
 | 🕐 日常任务调度 | 启动先执行一次，之后按 `ship_interval` 定时触发 |
-| 👥 多角色配置 | `ROLE_CONFIG` 配置驱动，切换角色改一行即可 |
+| 👥 多角色配置 | `ROLE_CONFIG` 配置驱动，启动时通过 OCR 自动识别当前登录角色并匹配配置 |
 | 🔍 OCR 文字识别 | PaddleOCR 屏幕文字识别，支持标定任意区域坐标 |
 
 ## 技术栈
@@ -41,7 +41,7 @@ diguo_help/
 │   ├── main.py                 # ⭐ 主入口，加载角色配置并驱动主流程
 │   ├── role_config.py          # 🔒 私有角色配置（.gitignore 忽略，不提交）
 │   ├── role_config_example.py  # 📄 角色配置示例模板（提交，供参考/复制）
-│   ├── login_service.py        # 登录状态检测（token 过期 / 登出自动退出）
+│   ├── login_service.py        # 登录状态检测与自动重新登录（次数上限内自动重登，否则退出）
 │   ├── change_map.py           # 地图切换辅助
 │   ├── city_function.py        # 城池功能（奖励/荣誉/才艺/跑船/体力/扫荡/重建）
 │   ├── package/
@@ -98,7 +98,7 @@ cp role_config_example.py role_config.py
 
 ### 1. 编辑角色配置
 
-打开 `role_config.py`，按需修改各角色的参数，并设置当前要运行的角色：
+打开 `role_config.py`，按需修改各角色的参数。**不需要手动指定运行哪个角色**：`main.py` 启动时会通过 OCR 识别当前登录的角色名，并自动匹配 `ROLE_CONFIG` 中同名的配置；未匹配到则提示可选角色并退出。
 
 ```python
 ROLE_CONFIG = {
@@ -111,6 +111,7 @@ ROLE_CONFIG = {
         'ship': {
             "is_active": True,          # 是否开启跑船
             "ship_interval": 23 * 60,   # 日常任务最小执行间隔（秒）
+            "materials": '橙',          # 跑船使用的材料颜色
         },
         'study': {
             "study_active": True,       # 是否开启才艺学习
@@ -120,13 +121,21 @@ ROLE_CONFIG = {
             "buy_bamboo_slip": True,    # 是否花费荣誉购买断简
             "buy_red_book_debris": False,# 是否花费荣誉购买红书碎片
         },
+        'login_info': {
+            "account": "your_account",      # 游戏账号（私有，勿提交）
+            "password": "your_password",    # 游戏密码（私有，勿提交）
+            "role_server": 968,             # 大区号，对应 diguo/login/severs/{role_server}.png
+            "role_server_name": "危机四伏",  # 大区名称
+            "login_interval": 60 * 10,      # 检测到登出后，等待多少秒再重新登录
+            "is_login_again": True,         # 是否自动重新登录（False 则直接退出程序）
+            "max_relogin_count": 2,         # 单次运行内最多自动重新登录次数，默认 2
+        },
     },
-    # ... 可继续添加更多角色
+    # ... 可继续添加更多角色（角色名需与游戏内一致，OCR 会据此匹配）
 }
-
-# 当前要运行的角色
-ACTIVE_ROLE = '示例角色名'
 ```
+
+> 说明：`rebel / ship / study / honors` 未提供的字段会用 `main.py` 中的 `DEFAULT_ROLE_CFG` 补齐；`login_info` 必须显式配置，缺失时使用默认登录配置（`is_login_again=False`，即登出直接退出）。
 
 ### 2. 运行
 
@@ -138,7 +147,7 @@ python chrome_automation_project/main.py
 
 ## 角色配置参数说明
 
-每组配置会被展平（flatten）成 `main()` 的关键字参数：
+配置按分组传入 `main()`，未提供的字段会用 `DEFAULT_ROLE_CFG` 中的默认值补齐；`login_info` 写入全局登录配置，供 `return_login_exit` 复用：
 
 | 分组 | 参数 | 类型 | 说明 |
 |------|------|------|------|
@@ -147,15 +156,25 @@ python chrome_automation_project/main.py
 | rebel | `num` | int | 参战将领数量 |
 | ship | `is_active` | bool | 是否开启跑船 |
 | ship | `ship_interval` | int | 日常任务最小执行间隔秒数（默认 1200 = 20min） |
+| ship | `materials` | str | 跑船使用的材料颜色（如 `'橙'`） |
 | study | `study_active` | bool | 是否开启才艺学习 |
 | study | `study_type` | list | 才艺类型，支持多类型：`['琴室','棋室','书房','画廊']` |
 | honors | `buy_bamboo_slip` | bool | 是否花费荣誉购买断简 |
 | honors | `buy_red_book_debris` | bool | 是否花费荣誉购买红书碎片 |
+| login_info | `account` | str | 游戏账号（私有） |
+| login_info | `password` | str | 游戏密码（私有） |
+| login_info | `role_server` | int | 大区号，对应模板 `diguo/login/severs/{role_server}.png` |
+| login_info | `role_server_name` | str | 大区名称 |
+| login_info | `login_interval` | int | 检测到登出后，等待多少秒再重新登录（默认 600 = 10min） |
+| login_info | `is_login_again` | bool | 登出后是否自动重新登录；`False` 则直接退出（默认 False） |
+| login_info | `max_relogin_count` | int | 单次运行内最多自动重新登录次数，达到上限后退出（默认 2） |
 
 ## 核心工作流程
 
 ```
-main(**cfg)   # cfg 由 role_config 展平而来
+main(ROLE_CONFIG[active_role])   # active_role 由 OCR 自动识别；login_info 写入全局登录配置
+│
+├─ set_login_config(**login_info) → 供 return_login_exit 复用
 │
 ├─ 重置全局状态（攻击数、连续取消数、攻击坐标、拖动位置、方向索引）
 │
@@ -166,7 +185,7 @@ main(**cfg)   # cfg 由 role_config 展平而来
 │
 ╞═══════════ 阶段一：打叛军 + 定时日常 ═══════════
 │  while 连续取消攻击次数 < 10:
-│    ├─ 登录检测（登出自动退出）
+│    ├─ 登录检测 return_login_exit（登出按 login_info 自动重登，达上限或未开启则退出）
 │    ├─ 切世界界面 → 回圣域
 │    ├─ cycle_attack() 清剿叛军
 │    │   ├─ 攻击成功 → 连续取消计数清零
@@ -176,7 +195,7 @@ main(**cfg)   # cfg 由 role_config 展平而来
 │
 ╞═══════════ 阶段二：叛军打满 → 日常任务挂机 ═══════════
 │  while True:                          ← continuous_ship_with_reward
-│    ├─ 登录检测（登出自动退出）
+│    ├─ 登录检测 return_login_exit（登出按 login_info 自动重登，达上限或未开启则退出）
 │    ├─ 重建城市
 │    ├─ 执行日常任务
 │    └─ sleep(ship_interval)
@@ -247,7 +266,7 @@ num = extract_number('365.89万')  # → 365.89
 ## 停止脚本
 
 - 终端按 `Ctrl + C` 强制终止
-- 挂机循环检测到账号登出自动退出
+- 挂机循环检测到账号登出时：若 `is_login_again=True` 则等待 `login_interval` 后自动重新登录，累计达到 `max_relogin_count` 次后退出；若 `is_login_again=False` 则直接退出
 
 ## License
 
