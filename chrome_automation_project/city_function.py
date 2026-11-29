@@ -555,10 +555,11 @@ def get_strength():
 
 
 
-def get_login_character_info():
+def get_login_character_info(exit_on_failure=True):
     """
-    Purpose: 获取登录角色信息 
-    return: 角色名称 role_name
+    Purpose: 获取登录角色信息
+    :param exit_on_failure: 页面识别失败时是否退出；重登录校验时传 False 以便重试
+    return: 角色名称 role_name，未识别到时返回 None
     """
     ### 搜索领主信息页面， 如果找到 直接识别，没找到就持续点击头像，直到找到领主信息页面
     role_info_location = image_center_location( get_click_type_path('领主信息页面'),confidence=0.8)
@@ -574,8 +575,11 @@ def get_login_character_info():
         role_info_location = image_center_location( get_click_type_path('领主信息页面'),confidence=0.8)
 
     if role_info_location == (None, None):
-        print(f"重试 {max_retry} 次仍未找到领主信息页面，退出程序")
-        sys.exit(0)
+        print(f"重试 {max_retry} 次仍未找到领主信息页面")
+        if exit_on_failure:
+            print("退出程序")
+            sys.exit(0)
+        return None
 
     sleep(1)
 

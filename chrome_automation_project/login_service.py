@@ -6,6 +6,14 @@ from package.screen import search_and_click_image,image_center_location,get_clic
 from task_timer import print_status
 
 
+class RoleSwitchRequested(BaseException):
+    """重登录后发现允许切换的新角色，通知顶层重新加载配置。"""
+
+    def __init__(self, role_name):
+        self.role_name = role_name
+        super().__init__(f"请求切换到角色: {role_name}")
+
+
 def login_staus():
     """
     Purpose: 检测登录状态
@@ -107,6 +115,21 @@ LOGIN_CONFIG = {
 # 当前已执行的重新登录次数（整个进程生命周期内累加，不重置）
 _relogin_count = 0
 
+# 由 main 注入，重登录完成后校验当前角色，避免 login_service 反向依赖业务模块
+_role_validator = None
+
+
+def set_role_validator(validator):
+    """注册重登录后的角色校验回调；None 表示未启用。"""
+    global _role_validator
+    _role_validator = validator
+
+
+def verify_role_after_relogin():
+    """重登录后执行角色校验；未注册回调时保持独立调试行为。"""
+    if _role_validator is not None:
+        _role_validator()
+
 
 def set_login_config(**kwargs):
     """
@@ -146,6 +169,7 @@ def return_login_exit(is_login_again=None, login_interval=None, role_server=None
             print(f"第 {_relogin_count}/{max_relogin_count} 次重新登录，等待 {login_interval}s...")
             sleep(login_interval)
             login_again(role_server)
+            verify_role_after_relogin()
         else:
             print_status("程序退出前任务状态")
             sys.exit(0)
